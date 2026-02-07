@@ -24,4 +24,18 @@ export const dict = {
   "desktop.cli.installed.message": "CLI installed to {{path}}\n\nRestart your terminal to use the 'opencode' command.",
   "desktop.cli.failed.title": "Installation Failed",
   "desktop.cli.failed.message": "Failed to install CLI: {{error}}",
+
+  "auth.title": "Sign in to OpenCode",
+  "auth.subtitle": "Connect with your enterprise identity provider",
+  "auth.provider.label": "Identity Provider",
+  "auth.button.signIn": "Sign in",
+  "auth.button.signInWith": "Sign in with {{provider}}",
+  "auth.configHint": "Configure providers in ",
+  "auth.footer": "Secured with OIDC PKCE authentication",
+  "auth.error.noProviderSelected": "Please select a provider",
+  "auth.error.loginFailed": "Authentication failed",
+  "auth.error.noProviders.title": "No OIDC providers configured",
+  "auth.error.noProviders.description": "Please configure your identity provider in the config file",
+  "auth.sessionExpired": "Your session has expired. Please sign in again.",
+  "auth.signOut": "Sign out",
 }

@@ -23,4 +23,18 @@ export const dict = {
   "desktop.cli.installed.message": "CLI 已安装到 {{path}}\n\n重启终端以使用 'opencode' 命令。",
   "desktop.cli.failed.title": "安装失败",
   "desktop.cli.failed.message": "无法安装 CLI: {{error}}",
+
+  "auth.title": "登录 OpenCode",
+  "auth.subtitle": "使用企业身份提供者连接",
+  "auth.provider.label": "身份提供者",
+  "auth.button.signIn": "登录",
+  "auth.button.signInWith": "使用 {{provider}} 登录",
+  "auth.configHint": "在 ",
+  "auth.footer": "由 OIDC PKCE 认证保护",
+  "auth.error.noProviderSelected": "请选择提供者",
+  "auth.error.loginFailed": "认证失败",
+  "auth.error.noProviders.title": "未配置 OIDC 提供者",
+  "auth.error.noProviders.description": "请在配置文件中设置身份提供者",
+  "auth.sessionExpired": "会话已过期，请重新登录",
+  "auth.signOut": "退出登录",
 }

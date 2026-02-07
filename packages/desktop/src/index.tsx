@@ -21,9 +21,13 @@ import { UPDATER_ENABLED } from "./updater"
 import { initI18n, t } from "./i18n"
 import pkg from "../package.json"
 import "./styles.css"
+import "./auth/login.css"
 import { commands, InitStep } from "./bindings"
 import { Channel } from "@tauri-apps/api/core"
 import { createMenu } from "./menu"
+import { LoginPage } from "./auth/login-page"
+import { oidcAuth } from "./auth/oidc-auth"
+import { OIDCError } from "./auth/errors"
 
 const root = document.getElementById("root")
 if (import.meta.env.DEV && !(root instanceof HTMLElement)) {
@@ -352,8 +356,50 @@ createMenu((id) => {
 })
 void listenForDeepLinks()
 
+// Handle OAuth callback
+const handleAuthCallback = async (url: string, onAuthSuccess?: () => void) => {
+  try {
+    const urlObj = new URL(url)
+    const code = urlObj.searchParams.get("code")
+    const state = urlObj.searchParams.get("state")
+
+    if (code && state) {
+      await oidcAuth.handleCallback(code, state)
+      console.log("[OIDC] Auth callback handled successfully")
+      onAuthSuccess?.()
+      return true
+    }
+  } catch (error) {
+    console.error("Auth callback error:", error)
+  }
+  return false
+}
+
+// Setup deep link listener for OAuth callback
+const setupAuthListener = (onAuthSuccess: () => void) => {
+  const deepLinkEvent = "opencode:deep-link"
+
+  window.addEventListener<any>(deepLinkEvent, async (event: CustomEvent) => {
+    const urls = event.detail?.urls ?? []
+    for (const url of urls) {
+      if (url.startsWith("opencode://auth/callback")) {
+        await handleAuthCallback(url, onAuthSuccess)
+      }
+    }
+  })
+}
+
+// Global function to refresh authentication status
+let refreshAuthStatus: (() => void) | null = null
+
+setupAuthListener(() => {
+  console.log("[OIDC] Auth success, refreshing status...")
+  refreshAuthStatus?.()
+})
+
 render(() => {
   const [serverPassword, setServerPassword] = createSignal<string | null>(null)
+  const [isAuthenticated, setIsAuthenticated] = createSignal<boolean | null>(null)
   const platform = createPlatform(() => serverPassword())
 
   function handleClick(e: MouseEvent) {
@@ -364,37 +410,64 @@ render(() => {
     }
   }
 
-  onMount(() => {
+  // Check authentication status on mount
+  onMount(async () => {
     document.addEventListener("click", handleClick)
     onCleanup(() => {
       document.removeEventListener("click", handleClick)
     })
+
+    // Set up global refresh function for auth status
+    refreshAuthStatus = async () => {
+      const authenticated = await oidcAuth.isAuthenticated()
+      console.log("[OIDC] Refreshing auth status:", authenticated)
+      setIsAuthenticated(authenticated)
+    }
+
+    // Check if OIDC authentication is configured and valid
+    const authenticated = await oidcAuth.isAuthenticated()
+    console.log("[OIDC] Initial auth status:", authenticated)
+    setIsAuthenticated(authenticated)
   })
 
   return (
     <PlatformProvider value={platform}>
       <AppBaseProviders>
-        <ServerGate>
-          {(data) => {
-            setServerPassword(data().password)
-            window.__OPENCODE__ ??= {}
-            window.__OPENCODE__.serverPassword = data().password ?? undefined
+        <Show
+          when={isAuthenticated()}
+          fallback={
+            <Show when={isAuthenticated() !== null} fallback={
+              <div class="h-screen w-screen flex flex-col items-center justify-center bg-background-base">
+                <Splash class="w-16 h-20 opacity-50 animate-pulse" />
+                <div data-tauri-decorum-tb class="flex flex-row absolute top-0 right-0 z-10 h-10" />
+              </div>
+            }>
+              <LoginPage />
+            </Show>
+          }
+        >
+          <ServerGate>
+            {(data) => {
+              setServerPassword(data().password)
+              window.__OPENCODE__ ??= {}
+              window.__OPENCODE__.serverPassword = data().password ?? undefined
 
-            function Inner() {
-              const cmd = useCommand()
+              function Inner() {
+                const cmd = useCommand()
 
-              menuTrigger = (id) => cmd.trigger(id)
+                menuTrigger = (id) => cmd.trigger(id)
 
-              return null
-            }
+                return null
+              }
 
-            return (
-              <AppInterface defaultUrl={data().url}>
-                <Inner />
-              </AppInterface>
-            )
-          }}
-        </ServerGate>
+              return (
+                <AppInterface defaultUrl={data().url}>
+                  <Inner />
+                </AppInterface>
+              )
+            }}
+          </ServerGate>
+        </Show>
       </AppBaseProviders>
     </PlatformProvider>
   )

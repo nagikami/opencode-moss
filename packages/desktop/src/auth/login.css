@@ -1,0 +1,228 @@
+/* packages/desktop/src/auth/login.css */
+
+.oidc-login-page {
+  min-height: 100vh;
+  background-color: #0a0a0a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+
+.oidc-login-container {
+  width: 100%;
+  max-width: 28rem;
+  animation: oidcFadeInUp 0.5s ease-out forwards;
+}
+
+.oidc-login-logo {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 2rem;
+  opacity: 0;
+  animation: oidcFadeInUp 0.5s ease-out 0.1s forwards;
+}
+
+.oidc-login-title {
+  text-align: center;
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #ededed;
+  margin-bottom: 0.5rem;
+  opacity: 0;
+  animation: oidcFadeInUp 0.5s ease-out 0.2s forwards;
+}
+
+.oidc-login-subtitle {
+  text-align: center;
+  font-size: 0.875rem;
+  color: #a1a1aa;
+  margin-bottom: 2rem;
+  opacity: 0;
+  animation: oidcFadeInUp 0.5s ease-out 0.3s forwards;
+}
+
+.oidc-login-content {
+  opacity: 0;
+  animation: oidcFadeInUp 0.5s ease-out 0.4s forwards;
+}
+
+.oidc-login-warning {
+  display: flex;
+  gap: 0.75rem;
+  padding: 1rem;
+  background-color: #fef3c7;
+  border: 1px solid #fcd34d;
+  border-radius: 0.5rem;
+}
+
+.oidc-login-warning-icon {
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  background-color: #d97706;
+  color: white;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.oidc-login-warning-text {
+  flex: 1;
+}
+
+.oidc-login-warning-title {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #92400e;
+  margin-bottom: 0.25rem;
+}
+
+.oidc-login-warning-desc {
+  font-size: 0.8125rem;
+  color: #a16207;
+  margin-bottom: 0.5rem;
+}
+
+.oidc-login-warning-config code {
+  font-size: 0.75rem;
+  background-color: rgba(217, 119, 6, 0.2);
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+}
+
+.oidc-provider-select {
+  margin-bottom: 1rem;
+}
+
+.oidc-provider-label {
+  display: block;
+  font-size: 0.875rem;
+  color: #a1a1aa;
+  margin-bottom: 0.5rem;
+}
+
+.oidc-provider-dropdown {
+  width: 100%;
+  padding: 0.625rem 0.875rem;
+  background-color: #18181b;
+  border: 1px solid #3f3f46;
+  border-radius: 0.5rem;
+  color: #ededed;
+  font-size: 0.875rem;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.oidc-provider-dropdown:hover {
+  border-color: #52525b;
+}
+
+.oidc-provider-dropdown:focus {
+  border-color: #5c6bc0;
+  box-shadow: 0 0 0 2px rgba(92, 107, 192, 0.2);
+}
+
+.oidc-provider-info {
+  padding: 0.75rem;
+  background-color: #18181b;
+  border: 1px solid #3f3f46;
+  border-radius: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.oidc-provider-url {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8125rem;
+  color: #a1a1aa;
+  word-break: break-all;
+}
+
+.oidc-login-button {
+  width: 100%;
+  margin-top: 1.5rem;
+}
+
+.oidc-config-link {
+  text-align: center;
+  font-size: 0.75rem;
+  color: #71717a;
+  margin-top: 1rem;
+}
+
+.oidc-config-link code {
+  background-color: #27272a;
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+}
+
+.oidc-error-message {
+  margin-top: 1rem;
+  padding: 0.75rem;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 0.5rem;
+  color: #dc2626;
+  font-size: 0.875rem;
+}
+
+.oidc-login-footer {
+  text-align: center;
+  font-size: 0.75rem;
+  color: #71717a;
+  margin-top: 3rem;
+  opacity: 0;
+  animation: oidcFadeIn 0.5s ease-out 0.6s forwards;
+}
+
+.oidc-login-footer strong {
+  font-weight: 500;
+  color: #a1a1aa;
+}
+
+.oidc-spinner {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid transparent;
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: oidcSpin 1s linear infinite;
+}
+
+/* Animations */
+@keyframes oidcFadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes oidcFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes oidcSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Delay utilities */
+.oidc-delay-100 { animation-delay: 0.1s; }
+.oidc-delay-150 { animation-delay: 0.15s; }
+.oidc-delay-200 { animation-delay: 0.2s; }
+.oidc-delay-300 { animation-delay: 0.3s; }
