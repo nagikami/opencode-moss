@@ -1,4 +1,6 @@
 export const dict = {
+  "auth.logout": "Logout",
+
   "command.category.suggested": "Suggested",
   "command.category.view": "View",
   "command.category.project": "Project",

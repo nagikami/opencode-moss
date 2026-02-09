@@ -1,12 +1,42 @@
 /* packages/desktop/src/auth/login.css */
 
+/* 亮色主题配色 - 简约清新风格 */
+:root {
+  --oidc-bg: #F5F5F4;
+  --oidc-card-bg: #ffffff;
+  --oidc-text-primary: #1c1917;
+  --oidc-text-secondary: #78716c;
+  --oidc-text-muted: #a8a29e;
+  --oidc-border: #e7e5e4;
+  --oidc-border-hover: #d6d3d1;
+  --oidc-primary: #2563eb;
+  --oidc-primary-hover: #1d4ed8;
+  --oidc-primary-light: #eff6ff;
+  --oidc-warning-bg: #fefce8;
+  --oidc-warning-border: #fde047;
+  --oidc-warning-text: #854d0e;
+  --oidc-error-bg: #fef2f2;
+  --oidc-error-border: #fecaca;
+  --oidc-error-text: #dc2626;
+  --oidc-shadow: rgba(0, 0, 0, 0.06);
+}
+
 .oidc-login-page {
+  position: relative;
   min-height: 100vh;
-  background-color: #0a0a0a;
+  background-color: var(--oidc-bg);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 1.5rem;
+}
+
+.oidc-login-window-controls {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  z-index: 100;
 }
 
 .oidc-login-container {
@@ -27,7 +57,7 @@
   text-align: center;
   font-size: 1.5rem;
   font-weight: 600;
-  color: #ededed;
+  color: var(--oidc-text-primary);
   margin-bottom: 0.5rem;
   opacity: 0;
   animation: oidcFadeInUp 0.5s ease-out 0.2s forwards;
@@ -36,7 +66,7 @@
 .oidc-login-subtitle {
   text-align: center;
   font-size: 0.875rem;
-  color: #a1a1aa;
+  color: var(--oidc-text-secondary);
   margin-bottom: 2rem;
   opacity: 0;
   animation: oidcFadeInUp 0.5s ease-out 0.3s forwards;
@@ -51,8 +81,8 @@
   display: flex;
   gap: 0.75rem;
   padding: 1rem;
-  background-color: #fef3c7;
-  border: 1px solid #fcd34d;
+  background-color: var(--oidc-warning-bg);
+  border: 1px solid var(--oidc-warning-border);
   border-radius: 0.5rem;
 }
 
@@ -60,7 +90,7 @@
   flex-shrink: 0;
   width: 1.25rem;
   height: 1.25rem;
-  background-color: #d97706;
+  background-color: #eab308;
   color: white;
   border-radius: 50%;
   display: flex;
@@ -77,19 +107,20 @@
 .oidc-login-warning-title {
   font-size: 0.875rem;
   font-weight: 500;
-  color: #92400e;
+  color: var(--oidc-warning-text);
   margin-bottom: 0.25rem;
 }
 
 .oidc-login-warning-desc {
   font-size: 0.8125rem;
-  color: #a16207;
+  color: var(--oidc-warning-text);
+  opacity: 0.9;
   margin-bottom: 0.5rem;
 }
 
 .oidc-login-warning-config code {
   font-size: 0.75rem;
-  background-color: rgba(217, 119, 6, 0.2);
+  background-color: rgba(234, 179, 8, 0.2);
   padding: 0.125rem 0.375rem;
   border-radius: 0.25rem;
 }
@@ -101,36 +132,36 @@
 .oidc-provider-label {
   display: block;
   font-size: 0.875rem;
-  color: #a1a1aa;
+  color: var(--oidc-text-secondary);
   margin-bottom: 0.5rem;
 }
 
 .oidc-provider-dropdown {
   width: 100%;
   padding: 0.625rem 0.875rem;
-  background-color: #18181b;
-  border: 1px solid #3f3f46;
+  background-color: var(--oidc-card-bg);
+  border: 1px solid var(--oidc-border);
   border-radius: 0.5rem;
-  color: #ededed;
+  color: var(--oidc-text-primary);
   font-size: 0.875rem;
   cursor: pointer;
   outline: none;
-  transition: border-color 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .oidc-provider-dropdown:hover {
-  border-color: #52525b;
+  border-color: var(--oidc-border-hover);
 }
 
 .oidc-provider-dropdown:focus {
-  border-color: #5c6bc0;
-  box-shadow: 0 0 0 2px rgba(92, 107, 192, 0.2);
+  border-color: var(--oidc-primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
 .oidc-provider-info {
   padding: 0.75rem;
-  background-color: #18181b;
-  border: 1px solid #3f3f46;
+  background-color: var(--oidc-bg);
+  border: 1px solid var(--oidc-border);
   border-radius: 0.5rem;
   margin-bottom: 1rem;
 }
@@ -138,7 +169,7 @@
 .oidc-provider-url {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.8125rem;
-  color: #a1a1aa;
+  color: var(--oidc-text-secondary);
   word-break: break-all;
 }
 
@@ -150,30 +181,31 @@
 .oidc-config-link {
   text-align: center;
   font-size: 0.75rem;
-  color: #71717a;
+  color: var(--oidc-text-muted);
   margin-top: 1rem;
 }
 
 .oidc-config-link code {
-  background-color: #27272a;
+  background-color: var(--oidc-bg);
   padding: 0.125rem 0.375rem;
   border-radius: 0.25rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 .oidc-error-message {
   margin-top: 1rem;
   padding: 0.75rem;
-  background-color: #fef2f2;
-  border: 1px solid #fecaca;
+  background-color: var(--oidc-error-bg);
+  border: 1px solid var(--oidc-error-border);
   border-radius: 0.5rem;
-  color: #dc2626;
+  color: var(--oidc-error-text);
   font-size: 0.875rem;
 }
 
 .oidc-login-footer {
   text-align: center;
   font-size: 0.75rem;
-  color: #71717a;
+  color: var(--oidc-text-muted);
   margin-top: 3rem;
   opacity: 0;
   animation: oidcFadeIn 0.5s ease-out 0.6s forwards;
@@ -181,7 +213,7 @@
 
 .oidc-login-footer strong {
   font-weight: 500;
-  color: #a1a1aa;
+  color: var(--oidc-text-secondary);
 }
 
 .oidc-spinner {

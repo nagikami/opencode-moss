@@ -52,7 +52,10 @@ export function LoginPage() {
   }
 
   return (
-    <div class="oidc-login-page">
+    <div class="oidc-login-page" data-tauri-drag-region>
+      {/* Window controls area */}
+      <div data-tauri-decorum-tb class="oidc-login-window-controls" />
+
       <div class="oidc-login-container">
         {/* Logo */}
         <div class="oidc-login-logo">
@@ -111,13 +114,6 @@ export function LoginPage() {
               </div>
             </Show>
 
-            {/* Provider Info */}
-            <Show when={selectedProvider()}>
-              <div class="oidc-provider-info">
-                <span class="oidc-provider-url">{selectedProvider()?.issuer}</span>
-              </div>
-            </Show>
-
             {/* Sign In Button */}
             <Button
               variant="primary"
@@ -132,11 +128,6 @@ export function LoginPage() {
                 </Show>
               </Show>
             </Button>
-
-            {/* Config Link */}
-            <p class="oidc-config-link">
-              {t("auth.configHint")}
-            </p>
           </Show>
 
           {/* Error Message */}

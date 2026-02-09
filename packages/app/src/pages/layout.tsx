@@ -1084,6 +1084,10 @@ export default function Layout(props: ParentProps) {
     dialog.show(() => <DialogSettings />)
   }
 
+  async function handleLogout() {
+    await platform.logout?.()
+  }
+
   function navigateToProject(directory: string | undefined) {
     if (!directory) return
     if (!layout.sidebar.opened()) {
@@ -1923,6 +1927,8 @@ export default function Layout(props: ParentProps) {
               onOpenSettings={openSettings}
               helpLabel={() => language.t("sidebar.help")}
               onOpenHelp={() => platform.openLink("https://opencode.ai/desktop-feedback")}
+              logoutLabel={() => language.t("auth.logout")}
+              onLogout={handleLogout}
               renderPanel={() => <SidebarPanel project={currentProject()} />}
             />
           </div>
@@ -1986,6 +1992,8 @@ export default function Layout(props: ParentProps) {
               onOpenSettings={openSettings}
               helpLabel={() => language.t("sidebar.help")}
               onOpenHelp={() => platform.openLink("https://opencode.ai/desktop-feedback")}
+              logoutLabel={() => language.t("auth.logout")}
+              onLogout={handleLogout}
               renderPanel={() => <SidebarPanel project={currentProject()} mobile />}
             />
           </nav>

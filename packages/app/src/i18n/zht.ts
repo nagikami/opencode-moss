@@ -3,6 +3,8 @@ import { dict as en } from "./en"
 type Keys = keyof typeof en
 
 export const dict = {
+  "auth.logout": "退出登录",
+
   "command.category.suggested": "建議",
   "command.category.view": "檢視",
   "command.category.project": "專案",

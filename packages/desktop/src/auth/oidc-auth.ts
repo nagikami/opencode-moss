@@ -1,6 +1,7 @@
 // packages/desktop/src/auth/oidc-auth.ts
 
 import { open } from "@tauri-apps/plugin-shell"
+import { fetch as tauriFetch } from "@tauri-apps/plugin-http"
 import type { OIDCProviderConfig } from "./config"
 import { oidcStore, type OIDCConfig, type OIDCSession, type OIDCTokens } from "./oidc-store"
 import { generateCodeChallenge, generateCodeVerifier, generateState } from "./pkce"
@@ -66,7 +67,7 @@ export class OIDCAuth {
     let authEndpoint: string
 
     try {
-      const response = await fetch(discoveryUrl)
+      const response = await tauriFetch(discoveryUrl)
       if (response.ok) {
         const discovery = await response.json()
         authEndpoint = discovery.authorization_endpoint
@@ -149,7 +150,7 @@ export class OIDCAuth {
 
     const response = await withRetry(
       async () => {
-        const res = await fetch(tokenEndpoint, {
+        const res = await tauriFetch(tokenEndpoint, {
           method: "POST",
           headers: {
             "Content-Type": "application/x-www-form-urlencoded",
@@ -197,7 +198,7 @@ export class OIDCAuth {
     const discoveryUrl = `${issuer}/.well-known/openid-configuration`
 
     try {
-      const response = await fetch(discoveryUrl)
+      const response = await tauriFetch(discoveryUrl)
       if (response.ok) {
         const discovery = await response.json()
         if (discovery.token_endpoint) {
@@ -219,7 +220,7 @@ export class OIDCAuth {
 
     const response = await withRetry(
       async () => {
-        const res = await fetch(userInfoEndpoint, {
+        const res = await tauriFetch(userInfoEndpoint, {
           headers: {
             Authorization: `Bearer ${accessToken}`,
             Accept: "application/json",
@@ -248,7 +249,7 @@ export class OIDCAuth {
     const discoveryUrl = `${issuer}/.well-known/openid-configuration`
 
     try {
-      const response = await fetch(discoveryUrl)
+      const response = await tauriFetch(discoveryUrl)
       if (response.ok) {
         const discovery = await response.json()
         if (discovery.userinfo_endpoint) {
@@ -280,7 +281,7 @@ export class OIDCAuth {
     try {
       const response = await withRetry(
         async () => {
-          const res = await fetch(tokenEndpoint, {
+          const res = await tauriFetch(tokenEndpoint, {
             method: "POST",
             headers: {
               "Content-Type": "application/x-www-form-urlencoded",

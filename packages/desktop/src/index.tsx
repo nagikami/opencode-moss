@@ -348,6 +348,12 @@ const createPlatform = (password: Accessor<string | null>): Platform => ({
   checkAppExists: async (appName: string) => {
     return commands.checkAppExists(appName)
   },
+
+  async logout() {
+    await oidcAuth.logout()
+    // Force reload to show login page
+    window.location.reload()
+  },
 })
 
 let menuTrigger = null as null | ((id: string) => void)
@@ -437,7 +443,7 @@ render(() => {
           when={isAuthenticated()}
           fallback={
             <Show when={isAuthenticated() !== null} fallback={
-              <div class="h-screen w-screen flex flex-col items-center justify-center bg-background-base">
+              <div class="h-screen w-screen flex flex-col items-center justify-center bg-[#F8F7F7]">
                 <Splash class="w-16 h-20 opacity-50 animate-pulse" />
                 <div data-tauri-decorum-tb class="flex flex-row absolute top-0 right-0 z-10 h-10" />
               </div>
@@ -486,7 +492,7 @@ function ServerGate(props: { children: (data: Accessor<ServerReadyData>) => JSX.
     <Show
       when={serverData.state !== "pending" && serverData()}
       fallback={
-        <div class="h-screen w-screen flex flex-col items-center justify-center bg-background-base">
+        <div class="h-screen w-screen flex flex-col items-center justify-center bg-[#F8F7F7]">
           <Splash class="w-16 h-20 opacity-50 animate-pulse" />
           <div data-tauri-decorum-tb class="flex flex-row absolute top-0 right-0 z-10 h-10" />
         </div>
