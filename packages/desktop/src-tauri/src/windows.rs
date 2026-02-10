@@ -1,8 +1,14 @@
 use crate::constants::{UPDATER_ENABLED, window_state_flags};
 use std::{ops::Deref, time::Duration};
 use tauri::{AppHandle, Manager, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::window::Color;
 use tauri_plugin_window_state::AppHandleExt;
 use tokio::sync::mpsc;
+
+// Light gray background color matching the app theme (#F8F7F7)
+fn background_color() -> Color {
+    Color::from([248, 247, 247, 255])
+}
 
 pub struct MainWindow(WebviewWindow);
 
@@ -28,6 +34,7 @@ impl MainWindow {
         )
         .title("OpenCode")
         .decorations(true)
+        .background_color(background_color())
         .disable_drag_drop_handler()
         .zoom_hotkeys_enabled(false)
         .visible(true)
@@ -106,7 +113,8 @@ impl LoadingWindow {
         .center()
         .resizable(false)
         .inner_size(640.0, 480.0)
-        .visible(true);
+        .visible(true)
+        .background_color(background_color());
 
         Ok(Self(window_builder.build()?))
     }

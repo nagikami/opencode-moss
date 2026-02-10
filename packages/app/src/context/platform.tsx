@@ -68,6 +68,12 @@ export type Platform = {
 
   /** Logout from OIDC session (desktop only) */
   logout?(): Promise<void>
+
+  /** Start OIDC login flow (desktop only) */
+  login?(): Promise<void>
+
+  /** Check if user is authenticated (desktop only) */
+  isAuthenticated?(): Promise<boolean>
 }
 
 export const { use: usePlatform, provider: PlatformProvider } = createSimpleContext({

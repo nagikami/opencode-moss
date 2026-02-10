@@ -8,10 +8,9 @@ import {
   onMount,
   ParentProps,
   Show,
-  untrack,
-  type JSX,
+  untrack
 } from "solid-js"
-import { A, useNavigate, useParams } from "@solidjs/router"
+import { useNavigate, useParams } from "@solidjs/router"
 import { useLayout, LocalProject } from "@/context/layout"
 import { useGlobalSync } from "@/context/global-sync"
 import { Persist, persisted } from "@/utils/persist"
@@ -19,7 +18,6 @@ import { base64Encode } from "@opencode-ai/util/encode"
 import { decode64 } from "@/utils/base64"
 import { ResizeHandle } from "@opencode-ai/ui/resize-handle"
 import { Button } from "@opencode-ai/ui/button"
-import { Icon } from "@opencode-ai/ui/icon"
 import { IconButton } from "@opencode-ai/ui/icon-button"
 import { Tooltip, TooltipKeybind } from "@opencode-ai/ui/tooltip"
 import { DropdownMenu } from "@opencode-ai/ui/dropdown-menu"
@@ -55,14 +53,14 @@ import { DialogEditProject } from "@/components/dialog-edit-project"
 import { Titlebar } from "@/components/titlebar"
 import { useServer } from "@/context/server"
 import { useLanguage, type Locale } from "@/context/language"
+import { createSignal } from "solid-js"
 import {
-  childMapByParent,
   displayName,
   errorMessage,
   getDraggableId,
   sortedRootSessions,
   syncWorkspaceOrder,
-  workspaceKey,
+  workspaceKey
 } from "./layout/helpers"
 import { collectOpenProjectDeepLinks, deepLinkEvent, drainPendingDeepLinks } from "./layout/deep-links"
 import { createInlineEditorController } from "./layout/inline-editor"
@@ -111,6 +109,29 @@ export default function Layout(props: ParentProps) {
   const theme = useTheme()
   const language = useLanguage()
   const initialDirectory = decode64(params.dir)
+
+  // Authentication state for desktop platform
+  const [isAuthenticated, setIsAuthenticated] = createSignal<boolean>(false)
+
+  onMount(async () => {
+    if (window.__OPENCODE__?.isAuthenticated) {
+      setIsAuthenticated(window.__OPENCODE__.isAuthenticated() || false)
+    }
+
+    // Listen for auth changes on desktop platform
+    const handleAuthChange = async () => {
+      if (window.__OPENCODE__?.isAuthenticated) {
+        const authenticated = await window.__OPENCODE__.isAuthenticated()
+        setIsAuthenticated(authenticated || false)
+      }
+    }
+
+    window.addEventListener("opencode:auth-change", handleAuthChange as EventListener)
+    onCleanup(() => {
+      window.removeEventListener("opencode:auth-change", handleAuthChange as EventListener)
+    })
+  })
+
   const availableThemeEntries = createMemo(() => Object.entries(theme.themes()))
   const colorSchemeOrder: ColorScheme[] = ["system", "light", "dark"]
   const colorSchemeKey: Record<ColorScheme, "theme.scheme.system" | "theme.scheme.light" | "theme.scheme.dark"> = {
@@ -1088,6 +1109,10 @@ export default function Layout(props: ParentProps) {
     await platform.logout?.()
   }
 
+  async function handleLogin() {
+    await platform.login?.()
+  }
+
   function navigateToProject(directory: string | undefined) {
     if (!directory) return
     if (!layout.sidebar.opened()) {
@@ -1927,7 +1952,10 @@ export default function Layout(props: ParentProps) {
               onOpenSettings={openSettings}
               helpLabel={() => language.t("sidebar.help")}
               onOpenHelp={() => platform.openLink("https://opencode.ai/desktop-feedback")}
+              loginLabel={() => language.t("auth.login")}
               logoutLabel={() => language.t("auth.logout")}
+              isAuthenticated={isAuthenticated()}
+              onLogin={handleLogin}
               onLogout={handleLogout}
               renderPanel={() => <SidebarPanel project={currentProject()} />}
             />
@@ -1992,7 +2020,10 @@ export default function Layout(props: ParentProps) {
               onOpenSettings={openSettings}
               helpLabel={() => language.t("sidebar.help")}
               onOpenHelp={() => platform.openLink("https://opencode.ai/desktop-feedback")}
+              loginLabel={() => language.t("auth.login")}
               logoutLabel={() => language.t("auth.logout")}
+              isAuthenticated={isAuthenticated()}
+              onLogin={handleLogin}
               onLogout={handleLogout}
               renderPanel={() => <SidebarPanel project={currentProject()} mobile />}
             />

@@ -25,9 +25,8 @@ import "./auth/login.css"
 import { commands, InitStep } from "./bindings"
 import { Channel } from "@tauri-apps/api/core"
 import { createMenu } from "./menu"
-import { LoginPage } from "./auth/login-page"
 import { oidcAuth } from "./auth/oidc-auth"
-import { OIDCError } from "./auth/errors"
+import { loadOIDCConfig, getProvider } from "./auth/config"
 
 const root = document.getElementById("root")
 if (import.meta.env.DEV && !(root instanceof HTMLElement)) {
@@ -349,6 +348,24 @@ const createPlatform = (password: Accessor<string | null>): Platform => ({
     return commands.checkAppExists(appName)
   },
 
+  async login() {
+    const config = await loadOIDCConfig()
+    if (!config) {
+      throw new Error("No OIDC configuration found")
+    }
+
+    const provider = getProvider(config)
+    if (!provider) {
+      throw new Error("No OIDC provider available")
+    }
+
+    await oidcAuth.login(provider)
+  },
+
+  async isAuthenticated() {
+    return oidcAuth.isAuthenticated()
+  },
+
   async logout() {
     await oidcAuth.logout()
     // Force reload to show login page
@@ -416,6 +433,14 @@ render(() => {
     }
   }
 
+  const emitAuth = () => {
+    if (!window.__OPENCODE__) {
+      window.__OPENCODE__ = {}
+    }
+    window.__OPENCODE__.isAuthenticated = isAuthenticated
+    window.dispatchEvent(new CustomEvent('opencode:auth-change'))
+  }
+
   // Check authentication status on mount
   onMount(async () => {
     document.addEventListener("click", handleClick)
@@ -428,52 +453,41 @@ render(() => {
       const authenticated = await oidcAuth.isAuthenticated()
       console.log("[OIDC] Refreshing auth status:", authenticated)
       setIsAuthenticated(authenticated)
+      emitAuth()
     }
 
     // Check if OIDC authentication is configured and valid
     const authenticated = await oidcAuth.isAuthenticated()
     console.log("[OIDC] Initial auth status:", authenticated)
     setIsAuthenticated(authenticated)
+    emitAuth()
   })
 
   return (
     <PlatformProvider value={platform}>
       <AppBaseProviders>
-        <Show
-          when={isAuthenticated()}
-          fallback={
-            <Show when={isAuthenticated() !== null} fallback={
-              <div class="h-screen w-screen flex flex-col items-center justify-center bg-[#F8F7F7]">
-                <Splash class="w-16 h-20 opacity-50 animate-pulse" />
-                <div data-tauri-decorum-tb class="flex flex-row absolute top-0 right-0 z-10 h-10" />
-              </div>
-            }>
-              <LoginPage />
-            </Show>
-          }
-        >
-          <ServerGate>
-            {(data) => {
-              setServerPassword(data().password)
-              window.__OPENCODE__ ??= {}
-              window.__OPENCODE__.serverPassword = data().password ?? undefined
+        <ServerGate>
+          {(data) => {
+            setServerPassword(data().password)
+            window.__OPENCODE__ ??= {}
+            window.__OPENCODE__.serverPassword = data().password ?? undefined
+            window.__OPENCODE__.isAuthenticated = isAuthenticated
 
-              function Inner() {
-                const cmd = useCommand()
+            function Inner() {
+              const cmd = useCommand()
 
-                menuTrigger = (id) => cmd.trigger(id)
+              menuTrigger = (id) => cmd.trigger(id)
 
-                return null
-              }
+              return null
+            }
 
-              return (
-                <AppInterface defaultUrl={data().url}>
-                  <Inner />
-                </AppInterface>
-              )
-            }}
-          </ServerGate>
-        </Show>
+            return (
+              <AppInterface defaultUrl={data().url}>
+                <Inner />
+              </AppInterface>
+            )
+          }}
+        </ServerGate>
       </AppBaseProviders>
     </PlatformProvider>
   )
