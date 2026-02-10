@@ -1,10 +1,11 @@
 // packages/desktop/src/auth/oidc-auth.ts
 
 import { open } from "@tauri-apps/plugin-shell"
+import { fetch as tauriFetch } from "@tauri-apps/plugin-http"
 import type { OIDCProviderConfig } from "./config"
 import { oidcStore, type OIDCConfig, type OIDCSession, type OIDCTokens } from "./oidc-store"
 import { generateCodeChallenge, generateCodeVerifier, generateState } from "./pkce"
-import { OIDCError, getOIDCErrorMessage } from "./errors"
+import { OIDCError } from "./errors"
 import { withRetry, isRetryableError } from "./retry"
 
 const REDIRECT_URI = "opencode://auth/callback"
@@ -22,6 +23,13 @@ export class OIDCAuth {
   private config: OIDCConfig | null = null
 
   async login(provider: OIDCProviderConfig): Promise<void> {
+    // Ensure store is initialized before we start
+    await oidcStore.ensureStoreInitialized()
+
+    // Clear any old PKCE state from previous attempts
+    await oidcStore.clearPKCE()
+    await oidcStore.clearSession()
+
     // Generate PKCE parameters
     const codeVerifier = await generateCodeVerifier()
     const codeChallenge = await generateCodeChallenge(codeVerifier)
@@ -30,6 +38,12 @@ export class OIDCAuth {
     // Store PKCE state
     await oidcStore.setCodeVerifier(codeVerifier)
     await oidcStore.setState(state)
+
+    // Verify state was saved
+    const savedState = await oidcStore.getState()
+    if (savedState !== state) {
+      throw new Error("Failed to save PKCE state")
+    }
 
     // Save config
     this.config = {
@@ -66,7 +80,7 @@ export class OIDCAuth {
     let authEndpoint: string
 
     try {
-      const response = await fetch(discoveryUrl)
+      const response = await tauriFetch(discoveryUrl)
       if (response.ok) {
         const discovery = await response.json()
         authEndpoint = discovery.authorization_endpoint
@@ -83,6 +97,9 @@ export class OIDCAuth {
   }
 
   async handleCallback(code: string, receivedState: string): Promise<OIDCSession> {
+    // First ensure store is initialized
+    await oidcStore.ensureStoreInitialized()
+
     // Verify state
     const storedState = await oidcStore.getState()
     if (!storedState || receivedState !== storedState) {
@@ -149,7 +166,7 @@ export class OIDCAuth {
 
     const response = await withRetry(
       async () => {
-        const res = await fetch(tokenEndpoint, {
+        const res = await tauriFetch(tokenEndpoint, {
           method: "POST",
           headers: {
             "Content-Type": "application/x-www-form-urlencoded",
@@ -197,7 +214,7 @@ export class OIDCAuth {
     const discoveryUrl = `${issuer}/.well-known/openid-configuration`
 
     try {
-      const response = await fetch(discoveryUrl)
+      const response = await tauriFetch(discoveryUrl)
       if (response.ok) {
         const discovery = await response.json()
         if (discovery.token_endpoint) {
@@ -219,7 +236,7 @@ export class OIDCAuth {
 
     const response = await withRetry(
       async () => {
-        const res = await fetch(userInfoEndpoint, {
+        const res = await tauriFetch(userInfoEndpoint, {
           headers: {
             Authorization: `Bearer ${accessToken}`,
             Accept: "application/json",
@@ -248,7 +265,7 @@ export class OIDCAuth {
     const discoveryUrl = `${issuer}/.well-known/openid-configuration`
 
     try {
-      const response = await fetch(discoveryUrl)
+      const response = await tauriFetch(discoveryUrl)
       if (response.ok) {
         const discovery = await response.json()
         if (discovery.userinfo_endpoint) {
@@ -280,7 +297,7 @@ export class OIDCAuth {
     try {
       const response = await withRetry(
         async () => {
-          const res = await fetch(tokenEndpoint, {
+          const res = await tauriFetch(tokenEndpoint, {
             method: "POST",
             headers: {
               "Content-Type": "application/x-www-form-urlencoded",

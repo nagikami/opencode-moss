@@ -31,6 +31,11 @@ export const SidebarContent = (props: {
   onOpenSettings: () => void
   helpLabel: Accessor<string>
   onOpenHelp: () => void
+  loginLabel: Accessor<string>
+  logoutLabel: Accessor<string>
+  isAuthenticated: boolean
+  onLogin: () => void
+  onLogout: () => void
   renderPanel: () => JSX.Element
 }): JSX.Element => {
   const expanded = createMemo(() => sidebarExpanded(props.mobile, props.opened()))
@@ -78,6 +83,30 @@ export const SidebarContent = (props: {
           </DragDropProvider>
         </div>
         <div class="shrink-0 w-full pt-3 pb-3 flex flex-col items-center gap-2">
+          <Show
+            when={props.isAuthenticated}
+            fallback={
+              <Tooltip placement={props.mobile ? "bottom" : "right"} value={props.loginLabel()}>
+                <IconButton
+                  icon="log-in"
+                  variant="ghost"
+                  size="large"
+                  onClick={props.onLogin}
+                  aria-label={props.loginLabel()}
+                />
+              </Tooltip>
+            }
+          >
+            <Tooltip placement={props.mobile ? "bottom" : "right"} value={props.logoutLabel()}>
+              <IconButton
+                icon="log-out"
+                variant="ghost"
+                size="large"
+                onClick={props.onLogout}
+                aria-label={props.logoutLabel()}
+              />
+            </Tooltip>
+          </Show>
           <TooltipKeybind
             placement={props.mobile ? "bottom" : "right"}
             title={props.settingsLabel()}

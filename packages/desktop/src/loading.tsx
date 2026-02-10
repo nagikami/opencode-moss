@@ -34,7 +34,7 @@ render(() => {
 
   return (
     <MetaProvider>
-      <div class="w-screen h-screen bg-background-base flex items-center justify-center">
+      <div class="w-screen h-screen bg-[#F8F7F7] flex items-center justify-center">
         <Font />
         <div class="flex flex-col items-center gap-10">
           <Splash ref={splash} class="h-25 animate-[pulse-splash_2s_ease-in-out_infinite]" />

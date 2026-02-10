@@ -1,7 +1,14 @@
 // @refresh reload
 import { webviewZoom } from "./webview-zoom"
 import { render } from "solid-js/web"
-import { AppBaseProviders, AppInterface, PlatformProvider, Platform, useCommand } from "@opencode-ai/app"
+import {
+  AppBaseProviders,
+  AppInterface,
+  PlatformProvider,
+  Platform,
+  DisplayBackend,
+  useCommand,
+} from "@opencode-ai/app"
 import { open, save } from "@tauri-apps/plugin-dialog"
 import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link"
 import { openPath as openerOpenPath } from "@tauri-apps/plugin-opener"
@@ -9,6 +16,7 @@ import { open as shellOpen } from "@tauri-apps/plugin-shell"
 import { type as ostype } from "@tauri-apps/plugin-os"
 import { check, Update } from "@tauri-apps/plugin-updater"
 import { getCurrentWindow } from "@tauri-apps/api/window"
+import { invoke } from "@tauri-apps/api/core"
 import { isPermissionGranted, requestPermission } from "@tauri-apps/plugin-notification"
 import { relaunch } from "@tauri-apps/plugin-process"
 import { AsyncStorage } from "@solid-primitives/storage"
@@ -16,6 +24,7 @@ import { fetch as tauriFetch } from "@tauri-apps/plugin-http"
 import { Store } from "@tauri-apps/plugin-store"
 import { Splash } from "@opencode-ai/ui/logo"
 import { createSignal, Show, Accessor, JSX, createResource, onMount, onCleanup } from "solid-js"
+import { readImage } from "@tauri-apps/plugin-clipboard-manager"
 
 import { UPDATER_ENABLED } from "./updater"
 import { initI18n, t } from "./i18n"
@@ -25,9 +34,8 @@ import "./auth/login.css"
 import { commands, InitStep } from "./bindings"
 import { Channel } from "@tauri-apps/api/core"
 import { createMenu } from "./menu"
-import { LoginPage } from "./auth/login-page"
 import { oidcAuth } from "./auth/oidc-auth"
-import { OIDCError } from "./auth/errors"
+import { loadOIDCConfig, getProvider } from "./auth/config"
 
 const root = document.getElementById("root")
 if (import.meta.env.DEV && !(root instanceof HTMLElement)) {
@@ -341,12 +349,68 @@ const createPlatform = (password: Accessor<string | null>): Platform => ({
     await commands.setDefaultServerUrl(url)
   },
 
+  getDisplayBackend: async () => {
+    const result = await invoke<DisplayBackend | null>("get_display_backend").catch(() => null)
+    return result
+  },
+
+  setDisplayBackend: async (backend) => {
+    await invoke("set_display_backend", { backend }).catch(() => undefined)
+  },
+
   parseMarkdown: (markdown: string) => commands.parseMarkdownCommand(markdown),
 
   webviewZoom,
 
   checkAppExists: async (appName: string) => {
     return commands.checkAppExists(appName)
+  },
+
+  async readClipboardImage() {
+    const image = await readImage().catch(() => null)
+    if (!image) return null
+    const bytes = await image.rgba().catch(() => null)
+    if (!bytes || bytes.length === 0) return null
+    const size = await image.size().catch(() => null)
+    if (!size) return null
+    const canvas = document.createElement("canvas")
+    canvas.width = size.width
+    canvas.height = size.height
+    const ctx = canvas.getContext("2d")
+    if (!ctx) return null
+    const imageData = ctx.createImageData(size.width, size.height)
+    imageData.data.set(bytes)
+    ctx.putImageData(imageData, 0, 0)
+    return new Promise<File | null>((resolve) => {
+      canvas.toBlob((blob) => {
+        if (!blob) return resolve(null)
+        resolve(new File([blob], `pasted-image-${Date.now()}.png`, { type: "image/png" }))
+      }, "image/png")
+    })
+  },
+
+  async login() {
+    const config = await loadOIDCConfig()
+    if (!config) {
+      throw new Error("No OIDC configuration found")
+    }
+
+    const provider = getProvider(config)
+    if (!provider) {
+      throw new Error("No OIDC provider available")
+    }
+
+    await oidcAuth.login(provider)
+  },
+
+  async isAuthenticated() {
+    return oidcAuth.isAuthenticated()
+  },
+
+  async logout() {
+    await oidcAuth.logout()
+    // Force reload to show login page
+    window.location.reload()
   },
 })
 
@@ -410,6 +474,14 @@ render(() => {
     }
   }
 
+  const emitAuth = () => {
+    if (!window.__OPENCODE__) {
+      window.__OPENCODE__ = {}
+    }
+    window.__OPENCODE__.isAuthenticated = isAuthenticated
+    window.dispatchEvent(new CustomEvent('opencode:auth-change'))
+  }
+
   // Check authentication status on mount
   onMount(async () => {
     document.addEventListener("click", handleClick)
@@ -422,52 +494,41 @@ render(() => {
       const authenticated = await oidcAuth.isAuthenticated()
       console.log("[OIDC] Refreshing auth status:", authenticated)
       setIsAuthenticated(authenticated)
+      emitAuth()
     }
 
     // Check if OIDC authentication is configured and valid
     const authenticated = await oidcAuth.isAuthenticated()
     console.log("[OIDC] Initial auth status:", authenticated)
     setIsAuthenticated(authenticated)
+    emitAuth()
   })
 
   return (
     <PlatformProvider value={platform}>
       <AppBaseProviders>
-        <Show
-          when={isAuthenticated()}
-          fallback={
-            <Show when={isAuthenticated() !== null} fallback={
-              <div class="h-screen w-screen flex flex-col items-center justify-center bg-background-base">
-                <Splash class="w-16 h-20 opacity-50 animate-pulse" />
-                <div data-tauri-decorum-tb class="flex flex-row absolute top-0 right-0 z-10 h-10" />
-              </div>
-            }>
-              <LoginPage />
-            </Show>
-          }
-        >
-          <ServerGate>
-            {(data) => {
-              setServerPassword(data().password)
-              window.__OPENCODE__ ??= {}
-              window.__OPENCODE__.serverPassword = data().password ?? undefined
+        <ServerGate>
+          {(data) => {
+            setServerPassword(data().password)
+            window.__OPENCODE__ ??= {}
+            window.__OPENCODE__.serverPassword = data().password ?? undefined
+            window.__OPENCODE__.isAuthenticated = isAuthenticated
 
-              function Inner() {
-                const cmd = useCommand()
+            function Inner() {
+              const cmd = useCommand()
 
-                menuTrigger = (id) => cmd.trigger(id)
+              menuTrigger = (id) => cmd.trigger(id)
 
-                return null
-              }
+              return null
+            }
 
-              return (
-                <AppInterface defaultUrl={data().url}>
-                  <Inner />
-                </AppInterface>
-              )
-            }}
-          </ServerGate>
-        </Show>
+            return (
+              <AppInterface defaultUrl={data().url} isSidecar>
+                <Inner />
+              </AppInterface>
+            )
+          }}
+        </ServerGate>
       </AppBaseProviders>
     </PlatformProvider>
   )
@@ -486,7 +547,7 @@ function ServerGate(props: { children: (data: Accessor<ServerReadyData>) => JSX.
     <Show
       when={serverData.state !== "pending" && serverData()}
       fallback={
-        <div class="h-screen w-screen flex flex-col items-center justify-center bg-background-base">
+        <div class="h-screen w-screen flex flex-col items-center justify-center bg-[#F8F7F7]">
           <Splash class="w-16 h-20 opacity-50 animate-pulse" />
           <div data-tauri-decorum-tb class="flex flex-row absolute top-0 right-0 z-10 h-10" />
         </div>

@@ -4,9 +4,26 @@ import { Store } from "@tauri-apps/plugin-store"
 
 const STORE_NAME = "oidc.dat"
 
-const storePromise = Store.load(STORE_NAME).catch(() => null)
+// Single store promise to ensure consistent initialization
+let storePromise: Promise<Store> | null = null
 
-async function getStore(): Promise<Store | null> {
+async function getStore(): Promise<Store> {
+  if (!storePromise) {
+    storePromise = Store.load(STORE_NAME).catch(async (error) => {
+      // Return a memory-only store as fallback
+      const memoryStore = new Map<string, unknown>()
+      return {
+        get: async <T>(key: string): Promise<T | undefined> => memoryStore.get(key) as T | undefined,
+        set: async (key: string, value: unknown): Promise<void> => { memoryStore.set(key, value) },
+        delete: async (key: string): Promise<void> => { memoryStore.delete(key) },
+        clear: async (): Promise<void> => { memoryStore.clear() },
+        keys: async (): Promise<string[]> => Array.from(memoryStore.keys()),
+        length: async (): Promise<number> => memoryStore.size,
+        has: async (key: string): Promise<boolean> => memoryStore.has(key),
+        entries: async (): Promise<[string, unknown][]> => Array.from(memoryStore.entries()),
+      } as unknown as Store
+    })
+  }
   return storePromise
 }
 
@@ -54,12 +71,14 @@ const KEYS = {
 export class OIDCStore {
   private store: Store | null = null
 
+  // Ensure store is initialized before any operations
+  async ensureStoreInitialized(): Promise<void> {
+    this.store = await getStore()
+  }
+
   private async ensureStore(): Promise<Store> {
     if (!this.store) {
       this.store = await getStore()
-      if (!this.store) {
-        throw new Error("Failed to initialize OIDC store")
-      }
     }
     return this.store
   }
@@ -69,17 +88,22 @@ export class OIDCStore {
       const store = await this.ensureStore()
       const session = await store.get<OIDCSession>(KEYS.SESSION)
       return session ?? null
-    } catch {
+    } catch (error) {
+      console.error("[OIDC-Store] Failed to get session:", error)
       return null
     }
   }
 
   async setSession(session: OIDCSession | null): Promise<void> {
-    const store = await this.ensureStore()
-    if (session === null) {
-      await store.delete(KEYS.SESSION)
-    } else {
-      await store.set(KEYS.SESSION, session)
+    try {
+      const store = await this.ensureStore()
+      if (session === null) {
+        await store.delete(KEYS.SESSION)
+      } else {
+        await store.set(KEYS.SESSION, session)
+      }
+    } catch (error) {
+      console.error("[OIDC-Store] Failed to set session:", error)
     }
   }
 
@@ -92,57 +116,84 @@ export class OIDCStore {
       const store = await this.ensureStore()
       const config = await store.get<OIDCConfig>(KEYS.CONFIG)
       return config ?? null
-    } catch {
+    } catch (error) {
+      console.error("[OIDC-Store] Failed to get config:", error)
       return null
     }
   }
 
   async setConfig(config: OIDCConfig): Promise<void> {
-    const store = await this.ensureStore()
-    await store.set(KEYS.CONFIG, config)
+    try {
+      const store = await this.ensureStore()
+      await store.set(KEYS.CONFIG, config)
+    } catch (error) {
+      console.error("[OIDC-Store] Failed to set config:", error)
+    }
   }
 
   async clearConfig(): Promise<void> {
-    const store = await this.ensureStore()
-    await store.delete(KEYS.CONFIG)
+    try {
+      const store = await this.ensureStore()
+      await store.delete(KEYS.CONFIG)
+    } catch (error) {
+      console.error("[OIDC-Store] Failed to clear config:", error)
+    }
   }
 
   async getCodeVerifier(): Promise<string | null> {
     try {
       const store = await this.ensureStore()
       return (await store.get<string>(KEYS.PKCE_CODE_VERIFIER)) ?? null
-    } catch {
+    } catch (error) {
+      console.error("[OIDC-Store] Failed to get code verifier:", error)
       return null
     }
   }
 
   async setCodeVerifier(verifier: string): Promise<void> {
-    const store = await this.ensureStore()
-    await store.set(KEYS.PKCE_CODE_VERIFIER, verifier)
+    try {
+      const store = await this.ensureStore()
+      await store.set(KEYS.PKCE_CODE_VERIFIER, verifier)
+    } catch (error) {
+      console.error("[OIDC-Store] Failed to set code verifier:", error)
+    }
   }
 
   async clearCodeVerifier(): Promise<void> {
-    const store = await this.ensureStore()
-    await store.delete(KEYS.PKCE_CODE_VERIFIER)
+    try {
+      const store = await this.ensureStore()
+      await store.delete(KEYS.PKCE_CODE_VERIFIER)
+    } catch (error) {
+      console.error("[OIDC-Store] Failed to clear code verifier:", error)
+    }
   }
 
   async getState(): Promise<string | null> {
     try {
       const store = await this.ensureStore()
       return (await store.get<string>(KEYS.PKCE_STATE)) ?? null
-    } catch {
+    } catch (error) {
+      console.error("[OIDC-Store] Failed to get state:", error)
       return null
     }
   }
 
   async setState(state: string): Promise<void> {
-    const store = await this.ensureStore()
-    await store.set(KEYS.PKCE_STATE, state)
+    try {
+      const store = await this.ensureStore()
+      await store.set(KEYS.PKCE_STATE, state)
+    } catch (error) {
+      console.error("[OIDC-Store] Failed to set state:", error)
+    }
   }
 
   async clearState(): Promise<void> {
-    const store = await this.ensureStore()
-    await store.delete(KEYS.PKCE_STATE)
+    try {
+      const store = await this.ensureStore()
+      await store.delete(KEYS.PKCE_STATE)
+    } catch (error) {
+      console.error("[OIDC-Store] Failed to clear state:", error)
+    }
   }
 
   async clearPKCE(): Promise<void> {
