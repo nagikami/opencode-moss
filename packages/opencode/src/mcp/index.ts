@@ -505,6 +505,13 @@ export namespace MCP {
       result[key] = s.status[key] ?? { status: "disabled" }
     }
 
+    // Also include dynamically added MCPs (e.g., from mode) that are not in config
+    for (const [key, status] of Object.entries(s.status)) {
+      if (!(key in config)) {
+        result[key] = status
+      }
+    }
+
     return result
   }
 

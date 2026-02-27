@@ -19,32 +19,45 @@ export namespace ModeManager {
   // Get the mode resources path - works in both dev and production
   function getModeResourcesPath(): string {
     // In production (Tauri), resources are bundled in the app
-    // In development, we use the desktop/data path
     if (process.env.OPENCODE_MODE_RESOURCES) {
       return process.env.OPENCODE_MODE_RESOURCES
     }
 
     // Check if running in Tauri (production)
-    // process.resourcesPath is a Tauri-specific global
     const resourcesPath = (globalThis as any).resourcesPath
     const appResourcePath = path.join(resourcesPath ?? "", "mode", "resources")
     if (existsSync(appResourcePath)) {
       return appResourcePath
     }
 
-    // Fallback to development path
-    const devPath = path.join(Global.Path.home, "packages", "desktop", "data", "mode", "resources")
-    if (existsSync(devPath)) {
-      return devPath
+    // Development paths - try various locations
+    // Start from current working directory and try to find the path
+    const cwd = process.cwd()
+
+    // Common development scenarios
+    const possiblePaths = [
+      // From opencode package root: D:\src\opencode-moss\packages\opencode
+      path.join(cwd, "packages", "desktop", "data", "mode", "resources"),
+      // From project root: D:\src\opencode-moss
+      path.join(cwd, "packages", "desktop", "data", "mode", "resources"),
+      // From desktop package: D:\src\opencode-moss\packages\desktop
+      path.join(cwd, "..", "data", "mode", "resources"),
+      // From workspace root
+      path.join(cwd, "..", "..", "packages", "desktop", "data", "mode", "resources"),
+      // Hardcoded for typical Windows dev setup
+      "D:\\src\\opencode-moss\\packages\\desktop\\data\\mode\\resources",
+      // From home directory
+      path.join(Global.Path.home, "packages", "desktop", "data", "mode", "resources"),
+    ]
+
+    for (const devPath of possiblePaths) {
+      if (existsSync(devPath)) {
+        log.info("Found mode resources path", { path: devPath, cwd })
+        return devPath
+      }
     }
 
-    // Even more fallback - relative to working directory
-    const relativePath = path.join(process.cwd(), "packages", "desktop", "data", "mode", "resources")
-    if (existsSync(relativePath)) {
-      return relativePath
-    }
-
-    log.warn("Mode resources path not found")
+    log.warn("Mode resources path not found", { cwd, possiblePaths })
     return ""
   }
 
@@ -54,7 +67,7 @@ export namespace ModeManager {
   export function getAvailableModes(): string[] {
     const resourcesPath = getModeResourcesPath()
     if (!resourcesPath || !existsSync(resourcesPath)) {
-      log.debug("Mode resources path not found, returning default mode")
+      log.warn("Mode resources path not found, returning default mode", { resourcesPath, cwd: process.cwd() })
       return ["default"]
     }
 
@@ -64,13 +77,15 @@ export namespace ModeManager {
         .filter((entry) => entry.isDirectory())
         .map((entry) => entry.name)
 
+      log.info("Available modes", { resourcesPath, modes })
+
       if (modes.length === 0) {
         return ["default"]
       }
 
       return modes
     } catch (error) {
-      log.error("Failed to read mode resources", { error })
+      log.error("Failed to read mode resources", { error, resourcesPath })
       return ["default"]
     }
   }
@@ -116,15 +131,18 @@ export namespace ModeManager {
 
     // Load MCPs from opencode.json
     const configPath = path.join(modePath, "opencode.json")
+    log.info("Loading mode", { modeName, modePath, configPath, exists: existsSync(configPath) })
     if (existsSync(configPath)) {
       try {
         const configContent = readFileSync(configPath, "utf-8")
         const modeConfig = JSON.parse(configContent) as Config.Info
 
+        log.info("Mode config parsed", { modeName, mcpKeys: modeConfig.mcp ? Object.keys(modeConfig.mcp) : [] })
+
         if (modeConfig.mcp) {
           for (const [name, mcpConfig] of Object.entries(modeConfig.mcp)) {
             if (isMcpConfig(mcpConfig)) {
-              log.info("Adding mode MCP", { mode: modeName, name })
+              log.info("Adding mode MCP", { mode: modeName, name, type: mcpConfig.type })
               const result = await MCP.add(name, mcpConfig)
               modeMcpNames.add(name)
               log.debug("MCP added", { name, status: result.status })
@@ -134,6 +152,8 @@ export namespace ModeManager {
       } catch (error) {
         log.error("Failed to load mode MCP config", { modeName, error })
       }
+    } else {
+      log.warn("Mode opencode.json not found", { configPath })
     }
 
     // Load skills from skills directory
