@@ -14,11 +14,22 @@ interface Context {
 const context = Context.create<Context>("instance")
 const cache = new Map<string, Promise<Context>>()
 
+// Check if there's an active instance context
+function hasContext(): boolean {
+  try {
+    context.use()
+    return true
+  } catch {
+    return false
+  }
+}
+
 const disposal = {
   all: undefined as Promise<void> | undefined,
 }
 
 export const Instance = {
+  hasContext,
   async provide<R>(input: { directory: string; init?: () => Promise<any>; fn: () => R }): Promise<R> {
     let existing = cache.get(input.directory)
     if (!existing) {

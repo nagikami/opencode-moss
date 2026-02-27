@@ -5,6 +5,9 @@ import { MCP } from "../../mcp"
 import { Config } from "../../config/config"
 import { errors } from "../error"
 import { lazy } from "../../util/lazy"
+import { Log } from "../../util/log"
+
+const log = Log.create({ service: "mcp-route" })
 
 export const McpRoutes = lazy(() =>
   new Hono()
@@ -26,7 +29,9 @@ export const McpRoutes = lazy(() =>
         },
       }),
       async (c) => {
-        return c.json(await MCP.status())
+        const status = await MCP.status()
+        log.info("GET /mcp status called", { keys: Object.keys(status) })
+        return c.json(status)
       },
     )
     .post(

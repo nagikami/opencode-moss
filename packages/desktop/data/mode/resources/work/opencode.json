@@ -1,0 +1,8 @@
+{
+  "mcp": {
+    "abcdef": {
+      "type": "local",
+      "command": ["npx", "-y", "mcp-klipper-docs@1.0.3"]
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { Component, createMemo, createSignal, Show } from "solid-js"
+import { Component, createMemo, createSignal, onMount, Show } from "solid-js"
 import { useSync } from "@/context/sync"
 import { useSDK } from "@/context/sdk"
 import { Dialog } from "@opencode-ai/ui/dialog"
@@ -11,6 +11,16 @@ export const DialogSelectMcp: Component = () => {
   const sdk = useSDK()
   const language = useLanguage()
   const [loading, setLoading] = createSignal<string | null>(null)
+
+  // Refresh MCP status when dialog opens
+  onMount(async () => {
+    try {
+      const result = await sdk.client.mcp.status()
+      if (result.data) sync.set("mcp", result.data)
+    } catch (e) {
+      console.error("Failed to refresh MCP status", e)
+    }
+  })
 
   const items = createMemo(() =>
     Object.entries(sync.data.mcp ?? {})

@@ -13,6 +13,7 @@ import { Log } from "@/util/log"
 import { ShareNext } from "@/share/share-next"
 import { Snapshot } from "../snapshot"
 import { Truncate } from "../tool/truncation"
+import { ModeManager } from "../mode"
 
 export async function InstanceBootstrap() {
   Log.Default.info("bootstrapping", { directory: Instance.directory })
@@ -26,6 +27,14 @@ export async function InstanceBootstrap() {
   Vcs.init()
   Snapshot.init()
   Truncate.init()
+
+  // Load current mode MCPs when project opens
+  const currentMode = ModeManager.getCurrentMode()
+  if (currentMode) {
+    await ModeManager.load(currentMode).catch((err) => {
+      Log.Default.error("Failed to load mode MCPs", { mode: currentMode, error: err })
+    })
+  }
 
   Bus.subscribe(Command.Event.Executed, async (payload) => {
     if (payload.properties.name === Command.Default.INIT) {

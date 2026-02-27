@@ -256,7 +256,9 @@ export namespace MCP {
 
   export async function add(name: string, mcp: Config.Mcp) {
     const s = await state()
+    log.info("MCP.add state", { name, statusKeys: Object.keys(s.status), clientKeys: Object.keys(s.clients) })
     const result = await create(name, mcp)
+    log.info("MCP.add create result", { name, hasClient: !!result.mcpClient, status: result.status })
     if (!result) {
       const status = {
         status: "failed" as const,
@@ -282,6 +284,8 @@ export namespace MCP {
     }
     s.clients[name] = result.mcpClient
     s.status[name] = result.status
+
+    log.info("MCP.add final state", { name, statusKeys: Object.keys(s.status), status: s.status[name] })
 
     return {
       status: s.status,
@@ -511,6 +515,8 @@ export namespace MCP {
         result[key] = status
       }
     }
+
+    log.info("MCP status", { resultKeys: Object.keys(result), sStatusKeys: Object.keys(s.status), configKeys: Object.keys(config) })
 
     return result
   }

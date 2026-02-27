@@ -4,9 +4,16 @@ import { MCP } from "../mcp"
 import { Config } from "../config/config"
 import { constants, existsSync, readdirSync, readFileSync } from "fs"
 import { Global } from "../global"
+import { Instance } from "../project/instance"
+import { Context } from "../util/context"
 
 function isMcpConfig(entry: unknown): entry is Config.Mcp {
   return typeof entry === "object" && entry !== null && "type" in entry
+}
+
+// Check if there's an active instance context
+function hasActiveInstance(): boolean {
+  return Instance.hasContext()
 }
 
 export namespace ModeManager {
@@ -128,6 +135,12 @@ export namespace ModeManager {
     }
 
     currentMode = modeName
+
+    // Check if there's an active instance context
+    if (!hasActiveInstance()) {
+      log.warn("No active instance context, skipping MCP loading. MCPs will be loaded when a project is opened.")
+      return
+    }
 
     // Load MCPs from opencode.json
     const configPath = path.join(modePath, "opencode.json")

@@ -611,11 +611,6 @@ export namespace Server {
       return originalStop(closeActiveConnections)
     }
 
-    // Load default mode on server startup
-    ModeManager.load("default").catch((err: unknown) => {
-      log.error("Failed to load default mode", { error: err })
-    })
-
     return server
   }
 }
