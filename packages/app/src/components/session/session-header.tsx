@@ -1,4 +1,4 @@
-import { createEffect, createMemo, onCleanup, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js"
 import { createStore } from "solid-js/store"
 import { Portal } from "solid-js/web"
 import { useParams } from "@solidjs/router"
@@ -507,6 +507,11 @@ export function SessionHeader() {
                   </Show>
                 </div>
               </Show>
+              <Show when={platform.platform === "desktop"}>
+                <div class="flex items-center">
+                  <ModeSelector />
+                </div>
+              </Show>
               <div class="hidden md:flex items-center gap-3 ml-2 shrink-0">
                 <TooltipKeybind
                   title={language.t("command.terminal.toggle")}
@@ -601,5 +606,102 @@ export function SessionHeader() {
         )}
       </Show>
     </>
+  )
+}
+
+function ModeSelector() {
+  const globalSDK = useGlobalSDK()
+  const server = useServer()
+  const platform = usePlatform()
+  const language = useLanguage()
+  const [mode, setMode] = createStore({ value: "default" })
+  const [modes, setModes] = createSignal<string[]>(["default"])
+  const [loading, setLoading] = createSignal(false)
+
+  const fetcher = platform.fetch ?? globalThis.fetch
+
+  // Load available modes and current mode on mount
+  createEffect(() => {
+    const serverUrl = server.url
+    if (!serverUrl) return
+
+    // Get available modes
+    fetcher(`${serverUrl}/mode`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data)) {
+          setModes(data)
+        }
+      })
+      .catch(console.error)
+
+    // Get current mode
+    fetcher(`${serverUrl}/mode/current`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data && typeof data === "string") {
+          setMode("value", data)
+        }
+      })
+      .catch(console.error)
+  })
+
+  const handleModeChange = async (newMode: string) => {
+    if (loading()) return
+    setLoading(true)
+    try {
+      const serverUrl = server.url
+      if (!serverUrl) return
+
+      const response = await fetcher(`${serverUrl}/mode/switch`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ mode: newMode }),
+      })
+      if (response.ok) {
+        setMode("value", newMode)
+      }
+    } catch (error) {
+      console.error("Failed to switch mode:", error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <DropdownMenu gutter={6} placement="bottom-end">
+      <DropdownMenu.Trigger
+        as={Button}
+        variant="ghost"
+        class="rounded-md h-[24px] px-3 gap-2 border border-border-base bg-surface-panel shadow-none data-[expanded]:bg-surface-raised-base-active"
+        disabled={loading()}
+      >
+        <Icon name="brain" size="small" class="text-icon-base" />
+        <span class="text-12-regular text-text-strong capitalize">{mode.value}</span>
+        <Icon name="chevron-down" size="small" class="text-icon-weak" />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content>
+          <DropdownMenu.Group>
+            <DropdownMenu.GroupLabel>Mode</DropdownMenu.GroupLabel>
+            <DropdownMenu.RadioGroup
+              value={mode.value}
+              onChange={(value) => handleModeChange(value as string)}
+            >
+              {modes().map((m) => (
+                <DropdownMenu.RadioItem value={m}>
+                  <DropdownMenu.ItemLabel class="capitalize">{m}</DropdownMenu.ItemLabel>
+                  <DropdownMenu.ItemIndicator>
+                    <Icon name="check-small" size="small" class="text-icon-weak" />
+                  </DropdownMenu.ItemIndicator>
+                </DropdownMenu.RadioItem>
+              ))}
+            </DropdownMenu.RadioGroup>
+          </DropdownMenu.Group>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu>
   )
 }
