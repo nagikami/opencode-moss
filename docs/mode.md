@@ -111,6 +111,193 @@ Mode的skills存储在 `{mode}/skills/` 目录下，通过 `OPENCODE_MODE_SKILLS
 
 ---
 
+## 实现细节
+
+### 状态管理
+
+Mode 的状态通过 `ModeManager` 进行管理：
+
+```typescript
+// ModeManager 内部状态
+let currentMode: string | null = null        // 当前激活的模式
+let modeMcpNames: Set<string> = new Set()   // 当前模式的 MCP 名称列表
+let modeMcpConfigs: Record<string, Config.Mcp> = {}  // 当前模式的 MCP 配置缓存
+let isLoadingMode: boolean = false           // 防止加载过程中的竞态条件
+```
+
+### MCP 生命周期管理
+
+#### 1. State 重新初始化问题
+
+`MCP.state` 使用 `Instance.state()` 创建，当项目切换或实例变化时会被重新初始化。为了确保 Mode MCPs 在 state 重新初始化后能自动恢复：
+
+```typescript
+// packages/opencode/src/mcp/index.ts
+
+export async function status() {
+  const s = await state()
+
+  // 检测 Mode MCPs 是否从 state 中丢失（state 被重新初始化）
+  const modeMcpNames = ModeManager.getModeMcpNames()
+  const modeMcpsInState = modeMcpNames.filter(name => name in s.clients)
+
+  if (hasModeMcps && modeMcpsInState.length < modeMcpNames.length) {
+    // 1. 清理不属于当前 Mode 的旧 MCPs
+    for (const [key, client] of Object.entries(s.clients)) {
+      if (!(key in config) && !modeMcpNames.includes(key)) {
+        await client.close()
+        delete s.clients[key]
+        delete s.status[key]
+      }
+    }
+
+    // 2. 重新加载当前 Mode 的 MCPs
+    await ModeManager.reloadModeMcp()
+  }
+
+  // 3. 只返回当前 Mode 的 MCPs
+  for (const [key, status] of Object.entries(s.status)) {
+    if (!(key in config)) {
+      if (modeMcpNames.includes(key)) {
+        result[key] = status
+      }
+    }
+  }
+}
+```
+
+#### 2. Mode 切换流程
+
+```typescript
+// ModeManager.switchMode(modeName)
+
+async function switchMode(modeName: string) {
+  // 1. 设置加载标志，防止竞态条件
+  isLoadingMode = true
+
+  try {
+    // 2. 如果当前有其他 Mode，先卸载
+    if (currentMode && currentMode !== modeName) {
+      await unload()
+    }
+
+    // 3. 清空旧配置，设置新 Mode
+    modeMcpConfigs = {}
+    currentMode = modeName
+
+    // 4. 加载新 Mode 的 MCPs
+    // - 读取 {mode}/opencode.json
+    // - 调用 MCP.add() 添加每个 MCP
+    // - 保存配置到 modeMcpConfigs 供后续重载使用
+    // - 添加名称到 modeMcpNames
+
+    // 5. 加载新 Mode 的 Skills
+    // - 设置 OPENCODE_MODE_SKILLS_PATH 环境变量
+  } finally {
+    isLoadingMode = false
+  }
+}
+```
+
+#### 3. Mode 卸载流程
+
+```typescript
+// ModeManager.unload()
+
+async function unload() {
+  // 1. 断开所有 Mode MCPs 的连接
+  for (const name of modeMcpNames) {
+    await MCP.disconnect(name)  // 完全删除，不保留 disabled 状态
+  }
+
+  // 2. 清空所有状态
+  modeMcpNames.clear()
+  modeMcpConfigs = {}
+  currentMode = null
+}
+```
+
+### 前端状态同步
+
+Mode 切换后，需要确保前端 UI 立即反映最新的 MCP 列表。使用 SolidJS 的 `reconcile` 函数来强制触发响应式更新：
+
+```typescript
+// packages/app/src/components/session/session-header.tsx
+
+const handleModeChange = async (newMode: string) => {
+  const response = await fetcher(`${serverUrl}/mode/switch`, {
+    method: "POST",
+    body: JSON.stringify({ mode: newMode }),
+  })
+
+  if (response.ok) {
+    setMode("value", newMode)
+
+    // 使用 reconcile 确保 SolidJS 检测到变化
+    const result = await globalSDK.client.mcp.status()
+    if (result.data) {
+      sync.set("mcp", reconcile(result.data, { key: "name" }))
+    }
+  }
+}
+```
+
+**为什么需要 `reconcile`？**
+- 直接赋值 `sync.set("mcp", result.data)` 可能不会触发深层响应式更新
+- `reconcile(result.data, { key: "name" })` 会：
+  - 基于 `name` 作为唯一标识比较新旧对象
+  - 智能地添加新项、删除旧项、更新变化项
+  - 强制触发 SolidJS 的响应式更新
+
+### MCP 连接超时配置
+
+Mode MCP 连接超时从默认的 30 秒增加到 60 秒，以适应较慢的 MCP 服务器启动：
+
+```typescript
+// packages/opencode/src/mcp/index.ts
+
+const DEFAULT_TIMEOUT = 60_000  // 60 秒
+```
+
+Mode 的 MCP 配置可以覆盖此默认值：
+
+```json
+{
+  "mcp": {
+    "my-slow-mcp": {
+      "type": "local",
+      "command": ["npx", "@modelcontextprotocol/server-slow"],
+      "timeout": 120000  // 120 秒
+    }
+  }
+}
+```
+
+### 竞态条件防护
+
+为了防止 Mode 加载过程中的竞态条件，使用 `isLoadingMode` 标志：
+
+```typescript
+// ModeManager.reloadModeMcp() 只在 Mode 加载完成后执行
+
+export async function reloadModeMcp(): Promise<void> {
+  // 如果正在加载 Mode，跳过重载
+  if (isLoadingMode) {
+    return
+  }
+
+  // 重新加载 Mode MCPs...
+}
+```
+
+这防止了以下问题：
+- Mode 切换时，`modeMcpConfigs` 被清空
+- 如果此时 `reloadModeMcp()` 被调用（state 重新初始化触发）
+- 可能会加载错误的或空的配置
+- 使用 `isLoadingMode` 标志确保只有在 Mode 加载完成后才执行重载
+
+---
+
 ## 使用说明
 
 ### 1. 添加新模式

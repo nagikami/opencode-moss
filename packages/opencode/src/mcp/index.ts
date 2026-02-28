@@ -505,18 +505,30 @@ export namespace MCP {
     const config = cfg.mcp ?? {}
     const result: Record<string, Status> = {}
 
-    // Check if mode MCPs need to be reloaded (state was reinitialized)
+    // Check if state was reinitialized (mode MCPs missing)
     const modeMcpNames = ModeManager.getModeMcpNames()
     const hasModeMcps = modeMcpNames.length > 0
     const modeMcpsInState = modeMcpNames.filter(name => name in s.clients)
-    if (hasModeMcps && modeMcpsInState.length === 0) {
-      log.info("Mode MCPs not in state after reinitialization, reloading", { modeMcpNames })
+
+    if (hasModeMcps && modeMcpsInState.length < modeMcpNames.length) {
+      log.info("Mode MCPs missing from state, cleaning stale MCPs and reloading", { modeMcpNames, modeMcpsInState })
+
+      // Clean up stale MCPs that don't belong to current mode
+      for (const [key, client] of Object.entries(s.clients)) {
+        if (!(key in config) && !modeMcpNames.includes(key)) {
+          log.info("Disconnecting stale mode MCP", { key })
+          await client.close().catch((error) => {
+            log.error("Failed to close stale MCP client", { key, error })
+          })
+          delete s.clients[key]
+          delete s.status[key]
+        }
+      }
+
+      // Reload mode MCPs
       await ModeManager.reloadModeMcp().catch((error) => {
         log.error("Failed to reload mode MCPs", { error })
       })
-      // Re-fetch state after reloading
-      s.clients = (await state()).clients
-      s.status = (await state()).status
     }
 
     // Include all configured MCPs from config, not just connected ones
@@ -526,13 +538,17 @@ export namespace MCP {
     }
 
     // Also include dynamically added MCPs (e.g., from mode) that are not in config
+    // But only include MCPs that belong to the current mode
     for (const [key, status] of Object.entries(s.status)) {
       if (!(key in config)) {
-        result[key] = status
+        // Only include if it's a current mode MCP
+        if (modeMcpNames.includes(key)) {
+          result[key] = status
+        }
       }
     }
 
-    log.info("MCP status", { resultKeys: Object.keys(result), sStatusKeys: Object.keys(s.status), configKeys: Object.keys(config) })
+    log.info("MCP status", { resultKeys: Object.keys(result), sStatusKeys: Object.keys(s.status), configKeys: Object.keys(config), modeMcpNames })
 
     return result
   }
@@ -589,7 +605,10 @@ export namespace MCP {
       })
       delete s.clients[name]
     }
-    s.status[name] = { status: "disabled" }
+    // Completely remove from status instead of setting to disabled
+    // This allows mode MCPs to be fully removed on unload
+    delete s.status[name]
+    log.info("MCP disconnected and removed", { name, remainingStatusKeys: Object.keys(s.status) })
   }
 
   export async function tools() {

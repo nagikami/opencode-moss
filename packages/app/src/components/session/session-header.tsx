@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js"
-import { createStore } from "solid-js/store"
+import { createStore, reconcile } from "solid-js/store"
 import { Portal } from "solid-js/web"
 import { useParams } from "@solidjs/router"
 import { useLayout } from "@/context/layout"
@@ -666,7 +666,10 @@ function ModeSelector() {
         // Refresh MCP status after mode switch
         try {
           const result = await globalSDK.client.mcp.status()
-          if (result.data) sync.set("mcp", result.data)
+          if (result.data) {
+            // Use reconcile to ensure SolidJS detects the change
+            sync.set("mcp", reconcile(result.data, { key: "name" }))
+          }
         } catch (e) {
           console.error("Failed to refresh MCP status:", e)
         }

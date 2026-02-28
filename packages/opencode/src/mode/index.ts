@@ -23,6 +23,7 @@ export namespace ModeManager {
   let currentMode: string | null = null
   let modeMcpNames: Set<string> = new Set()
   let modeMcpConfigs: Record<string, Config.Mcp> = {}
+  let isLoadingMode = false  // Prevent race conditions
 
   // Get the mode resources path - works in both dev and production
   function getModeResourcesPath(): string {
@@ -130,80 +131,88 @@ export namespace ModeManager {
 
     log.info("Loading mode", { modeName })
 
-    // Unload current mode first if different
-    if (currentMode && currentMode !== modeName) {
-      await unload()
-    }
+    // Set loading flag to prevent reloadModeMcp() from interfering
+    isLoadingMode = true
 
-    currentMode = modeName
-    modeMcpConfigs = {}  // Clear previous mode configs
+    try {
+      // Unload current mode first if different
+      if (currentMode && currentMode !== modeName) {
+        await unload()
+      }
 
-    // Check if there's an active instance context
-    if (!hasActiveInstance()) {
-      log.warn("No active instance context, skipping MCP loading. MCPs will be loaded when a project is opened.")
-      return
-    }
+      // Clear previous mode configs BEFORE setting currentMode
+      // This prevents reloadModeMcp() from using stale configs
+      modeMcpConfigs = {}
+      currentMode = modeName
 
-    // Load MCPs from opencode.json
-    const configPath = path.join(modePath, "opencode.json")
-    log.info("Loading mode", { modeName, modePath, configPath, exists: existsSync(configPath) })
-    if (existsSync(configPath)) {
-      try {
-        const configContent = readFileSync(configPath, "utf-8")
-        const modeConfig = JSON.parse(configContent) as Config.Info
+      // Check if there's an active instance context
+      if (!hasActiveInstance()) {
+        log.warn("No active instance context, skipping MCP loading. MCPs will be loaded when a project is opened.")
+        return
+      }
 
-        log.info("Mode config parsed", { modeName, mcpKeys: modeConfig.mcp ? Object.keys(modeConfig.mcp) : [] })
+      // Load MCPs from opencode.json
+      const configPath = path.join(modePath, "opencode.json")
+      log.info("Loading mode", { modeName, modePath, configPath, exists: existsSync(configPath) })
+      if (existsSync(configPath)) {
+        try {
+          const configContent = readFileSync(configPath, "utf-8")
+          const modeConfig = JSON.parse(configContent) as Config.Info
 
-        if (modeConfig.mcp) {
-          for (const [name, mcpConfig] of Object.entries(modeConfig.mcp)) {
-            if (isMcpConfig(mcpConfig)) {
-              // Save the config for reloading later
-              modeMcpConfigs[name] = mcpConfig
-              log.info("Adding mode MCP", { mode: modeName, name, type: mcpConfig.type })
-              const result = await MCP.add(name, mcpConfig)
-              modeMcpNames.add(name)
-              log.debug("MCP added", { name, status: result.status })
+          log.info("Mode config parsed", { modeName, mcpKeys: modeConfig.mcp ? Object.keys(modeConfig.mcp) : [] })
+
+          if (modeConfig.mcp) {
+            for (const [name, mcpConfig] of Object.entries(modeConfig.mcp)) {
+              if (isMcpConfig(mcpConfig)) {
+                // Save the config for reloading later
+                modeMcpConfigs[name] = mcpConfig
+                log.info("Adding mode MCP", { mode: modeName, name, type: mcpConfig.type })
+                const result = await MCP.add(name, mcpConfig)
+                modeMcpNames.add(name)
+                log.debug("MCP added", { name, status: result.status })
+              }
             }
           }
+        } catch (error) {
+          log.error("Failed to load mode MCP config", { modeName, error })
         }
-      } catch (error) {
-        log.error("Failed to load mode MCP config", { modeName, error })
+      } else {
+        log.warn("Mode opencode.json not found", { configPath })
       }
-    } else {
-      log.warn("Mode opencode.json not found", { configPath })
-    }
 
-    // Load skills from skills directory
-    // Note: Skills are loaded through the Skill.state which is project-specific
-    // For now, we add the mode skills path to Config's skill paths
-    const skillsPath = path.join(modePath, "skills")
-    if (existsSync(skillsPath)) {
-      try {
-        const config = await Config.get()
-        const modeSkillsPath = path.join(skillsPath, "**", "SKILL.md")
+      // Load skills from skills directory
+      // Note: Skills are loaded through the Skill.state which is project-specific
+      // For now, we add the mode skills path to Config's skill paths
+      const skillsPath = path.join(modePath, "skills")
+      if (existsSync(skillsPath)) {
+        try {
+          const config = await Config.get()
+          const modeSkillsPath = path.join(skillsPath, "**", "SKILL.md")
 
-        // Check if there are any skills in this directory
-        const skills = Array.from(
-          new Bun.Glob("**/SKILL.md").scanSync({
-            cwd: skillsPath,
-            absolute: true,
-            onlyFiles: true,
-          }),
-        )
+          // Check if there are any skills in this directory
+          const skills = Array.from(
+            new Bun.Glob("**/SKILL.md").scanSync({
+              cwd: skillsPath,
+              absolute: true,
+              onlyFiles: true,
+            }),
+          )
 
-        if (skills.length > 0) {
-          // Add mode skills path to config
-          // This will be picked up by Skill.state when a session is created
-          log.info("Mode has skills", { mode: modeName, skillCount: skills.length, path: skillsPath })
-          // Store in process.env for the skill scanner to find
-          process.env.OPENCODE_MODE_SKILLS_PATH = skillsPath
+          if (skills.length > 0) {
+            // Add mode skills path to config
+            // This will be picked up by Skill.state when a session is created
+            log.info("Mode has skills", { mode: modeName, skillCount: skills.length, path: skillsPath })
+            // Store in process.env for the skill scanner to find
+            process.env.OPENCODE_MODE_SKILLS_PATH = skillsPath
+          }
+        } catch (error) {
+          log.error("Failed to scan mode skills", { modeName, error })
         }
-      } catch (error) {
-        log.error("Failed to scan mode skills", { modeName, error })
       }
+    } finally {
+      isLoadingMode = false
+      log.info("Mode loading completed", { modeName, mcpCount: modeMcpNames.size })
     }
-
-    log.info("Mode loaded", { modeName, mcpCount: modeMcpNames.size })
   }
 
   /**
@@ -242,6 +251,12 @@ export namespace ModeManager {
    * Reload the current mode's MCPs (called when MCP state is reinitialized)
    */
   export async function reloadModeMcp(): Promise<void> {
+    // Don't reload if a mode is currently being loaded
+    if (isLoadingMode) {
+      log.debug("Skipping mode MCP reload: mode loading in progress")
+      return
+    }
+
     if (!currentMode || Object.keys(modeMcpConfigs).length === 0) {
       return
     }
@@ -252,6 +267,9 @@ export namespace ModeManager {
     }
 
     log.info("Reloading mode MCPs", { mode: currentMode, mcpNames: Object.keys(modeMcpConfigs) })
+
+    // Clear the set and rebuild it to handle stale entries
+    modeMcpNames.clear()
 
     for (const [name, mcpConfig] of Object.entries(modeMcpConfigs)) {
       try {
