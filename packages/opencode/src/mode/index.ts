@@ -22,6 +22,7 @@ export namespace ModeManager {
   // Track current mode and its MCPs
   let currentMode: string | null = null
   let modeMcpNames: Set<string> = new Set()
+  let modeMcpConfigs: Record<string, Config.Mcp> = {}
 
   // Get the mode resources path - works in both dev and production
   function getModeResourcesPath(): string {
@@ -135,6 +136,7 @@ export namespace ModeManager {
     }
 
     currentMode = modeName
+    modeMcpConfigs = {}  // Clear previous mode configs
 
     // Check if there's an active instance context
     if (!hasActiveInstance()) {
@@ -155,6 +157,8 @@ export namespace ModeManager {
         if (modeConfig.mcp) {
           for (const [name, mcpConfig] of Object.entries(modeConfig.mcp)) {
             if (isMcpConfig(mcpConfig)) {
+              // Save the config for reloading later
+              modeMcpConfigs[name] = mcpConfig
               log.info("Adding mode MCP", { mode: modeName, name, type: mcpConfig.type })
               const result = await MCP.add(name, mcpConfig)
               modeMcpNames.add(name)
@@ -228,9 +232,39 @@ export namespace ModeManager {
     // A more complete solution would require tracking loaded skills
 
     modeMcpNames.clear()
+    modeMcpConfigs = {}
     currentMode = null
 
     log.info("Mode unloaded", { mode: previousMode })
+  }
+
+  /**
+   * Reload the current mode's MCPs (called when MCP state is reinitialized)
+   */
+  export async function reloadModeMcp(): Promise<void> {
+    if (!currentMode || Object.keys(modeMcpConfigs).length === 0) {
+      return
+    }
+
+    if (!hasActiveInstance()) {
+      log.warn("No active instance context, skipping mode MCP reload")
+      return
+    }
+
+    log.info("Reloading mode MCPs", { mode: currentMode, mcpNames: Object.keys(modeMcpConfigs) })
+
+    for (const [name, mcpConfig] of Object.entries(modeMcpConfigs)) {
+      try {
+        log.info("Reloading mode MCP", { mode: currentMode, name, type: mcpConfig.type })
+        const result = await MCP.add(name, mcpConfig)
+        modeMcpNames.add(name)
+        log.debug("Mode MCP reloaded", { name, status: result.status })
+      } catch (error) {
+        log.error("Failed to reload mode MCP", { name, error })
+      }
+    }
+
+    log.info("Mode MCPs reloaded", { mode: currentMode, count: modeMcpNames.size })
   }
 
   /**

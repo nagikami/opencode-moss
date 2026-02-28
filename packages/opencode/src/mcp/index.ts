@@ -23,10 +23,11 @@ import { BusEvent } from "../bus/bus-event"
 import { Bus } from "@/bus"
 import { TuiEvent } from "@/cli/cmd/tui/event"
 import open from "open"
+import { ModeManager } from "../mode"
 
 export namespace MCP {
   const log = Log.create({ service: "mcp" })
-  const DEFAULT_TIMEOUT = 30_000
+  const DEFAULT_TIMEOUT = 60_000
 
   export const Resource = z
     .object({
@@ -190,14 +191,15 @@ export namespace MCP {
           }
         }),
       )
+
       return {
         status,
         clients,
       }
     },
-    async (state) => {
+    async (s) => {
       await Promise.all(
-        Object.values(state.clients).map((client) =>
+        Object.values(s.clients).map((client) =>
           client.close().catch((error) => {
             log.error("Failed to close MCP client", {
               error,
@@ -502,6 +504,20 @@ export namespace MCP {
     const cfg = await Config.get()
     const config = cfg.mcp ?? {}
     const result: Record<string, Status> = {}
+
+    // Check if mode MCPs need to be reloaded (state was reinitialized)
+    const modeMcpNames = ModeManager.getModeMcpNames()
+    const hasModeMcps = modeMcpNames.length > 0
+    const modeMcpsInState = modeMcpNames.filter(name => name in s.clients)
+    if (hasModeMcps && modeMcpsInState.length === 0) {
+      log.info("Mode MCPs not in state after reinitialization, reloading", { modeMcpNames })
+      await ModeManager.reloadModeMcp().catch((error) => {
+        log.error("Failed to reload mode MCPs", { error })
+      })
+      // Re-fetch state after reloading
+      s.clients = (await state()).clients
+      s.status = (await state()).status
+    }
 
     // Include all configured MCPs from config, not just connected ones
     for (const [key, mcp] of Object.entries(config)) {

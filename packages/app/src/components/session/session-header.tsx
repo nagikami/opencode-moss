@@ -614,6 +614,7 @@ function ModeSelector() {
   const server = useServer()
   const platform = usePlatform()
   const language = useLanguage()
+  const sync = useSync()
   const [mode, setMode] = createStore({ value: "default" })
   const [modes, setModes] = createSignal<string[]>(["default"])
   const [loading, setLoading] = createSignal(false)
@@ -662,6 +663,13 @@ function ModeSelector() {
       })
       if (response.ok) {
         setMode("value", newMode)
+        // Refresh MCP status after mode switch
+        try {
+          const result = await globalSDK.client.mcp.status()
+          if (result.data) sync.set("mcp", result.data)
+        } catch (e) {
+          console.error("Failed to refresh MCP status:", e)
+        }
       }
     } catch (error) {
       console.error("Failed to switch mode:", error)
